@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0"><i class="bi bi-gear"></i> 生成滑橇级计划</h4>
+    <a href="{% url 'orders:production_plan_list' %}" class="btn btn-secondary btn-sm"><i class="bi bi-arrow-left"></i> 返回</a>
+</div>
+
+<div class="card">
+    <div class="card-body">
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="batch_no" value="{{ batch_no }}">
+
+            {% if plans %}
+            <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="text-muted">批次号: <code>{{ batch_no }}</code></span>
+                <div>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="toggleAll(true)">全选</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="toggleAll(false)">取消</button>
+                </div>
+            </div>
+
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width:40px"></th>
+                            <th>顺序</th>
+                            <th>产品编码</th>
+                            <th>车型</th>
+                            <th>产品名称</th>
+                            <th>颜色</th>
+                            <th>数量</th>
+                            <th>橇数</th>
+                            <th>匹配状态</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for plan in plans %}
+                        <tr>
+                            <td><input type="checkbox" name="plan_ids" value="{{ plan.id }}" checked class="plan-check"></td>
+                            <td>{{ plan.spray_order }}</td>
+                            <td><code>{{ plan.product_code }}</code></td>
+                            <td>{{ plan.vehicle_model }}</td>
+                            <td>{{ plan.product_name }}</td>
+                            <td>{{ plan.color }}</td>
+                            <td>{{ plan.planned_quantity }}</td>
+                            <td>{{ plan.skid_count }}</td>
+                            <td>
+                                {% if plan.vehicle_model == '空橇' or plan.product_code == '——' %}
+                                    <span class="badge bg-secondary">空橇</span>
+                                {% else %}
+                                    <span class="badge bg-warning text-dark">待匹配</span>
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="mt-3 d-flex justify-content-end">
+                <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-gear"></i> 生成滑橇计划</button>
+            </div>
+            {% else %}
+            <div class="text-center text-muted py-5">
+                <i class="bi bi-inbox" style="font-size:2rem;"></i>
+                <p class="mt-2">没有待生成的生产计划。请先导入Excel。</p>
+                <a href="{% url 'orders:import_production_plan' %}" class="btn btn-primary btn-sm mt-2"><i class="bi bi-upload"></i> 去导入</a>
+            </div>
+            {% endif %}
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function toggleAll(checked) {
+    document.querySelectorAll('.plan-check').forEach(cb => cb.checked = checked);
+}
+</script>
+{% endblock %}

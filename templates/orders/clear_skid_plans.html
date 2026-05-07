@@ -1,0 +1,21 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header text-danger"><i class="bi bi-exclamation-triangle"></i> 确认清空</div>
+            <div class="card-body">
+                <div class="alert alert-warning py-2"><strong>注意：</strong>将清空所有 {{ count }} 条滑橇计划，不可撤销。</div>
+                <form method="post">
+                    {% csrf_token %}
+                    <div class="d-flex justify-content-between">
+                        <a href="{% url 'orders:skid_production_plan_list' %}" class="btn btn-secondary btn-sm"><i class="bi bi-arrow-left"></i> 取消</a>
+                        <button type="submit" class="btn btn-danger btn-sm"><i class="bi bi-trash"></i> 确认清空</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

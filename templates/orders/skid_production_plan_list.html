@@ -1,0 +1,113 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0"><i class="bi bi-list-task"></i> 滑橇级生产计划</h4>
+    <div>
+        <button onclick="readSkidNo()" class="btn btn-info btn-sm">
+            <i class="bi bi-qr-code-scan"></i> 读取滑橇号
+        </button>
+        <a href="{% url 'orders:clear_skid_plans' %}" class="btn btn-outline-danger btn-sm">
+            <i class="bi bi-trash"></i> 清空全部
+        </a>
+    </div>
+</div>
+
+<div class="alert alert-info py-2 mb-3">
+    <i class="bi bi-info-circle"></i>
+    每次导入 Excel 自动生成<strong>一个滑橇批次</strong>，每行生产计划对应<strong>一行</strong>滑橇任务，点击"展开"查看明细并增删改查。
+</div>
+
+<div class="row g-2 mb-3">
+    <div class="col"><div class="card stat-card p-2"><div class="stat-number" style="font-size:1.3rem">{{ stats.total }}</div><div class="stat-label">合计行数</div></div></div>
+    <div class="col"><div class="card stat-card p-2"><div class="stat-number text-secondary" style="font-size:1.3rem">{{ stats.pending }}</div><div class="stat-label">未开始</div></div></div>
+    <div class="col"><div class="card stat-card p-2"><div class="stat-number text-primary" style="font-size:1.3rem">{{ stats.partial }}</div><div class="stat-label">部分下发</div></div></div>
+    <div class="col"><div class="card stat-card p-2"><div class="stat-number text-success" style="font-size:1.3rem">{{ stats.completed }}</div><div class="stat-label">已完成</div></div></div>
+    <div class="col"><div class="card stat-card p-2"><div class="stat-number text-danger" style="font-size:1.3rem">{{ stats.failed }}</div><div class="stat-label">失败</div></div></div>
+</div>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th style="width:40px;"></th>
+                    <th>批次号</th>
+                    <th>标题</th>
+                    <th>编制</th>
+                    <th>导入时间</th>
+                    <th class="text-end">行数</th>
+                    <th class="text-end">总橇数</th>
+                    <th class="text-end">已下发</th>
+                    <th>状态分布</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in batch_rows %}
+                <tr>
+                    <td>
+                        <a href="{% url 'orders:skid_production_plan_detail' b.batch_no %}"
+                           class="btn btn-outline-primary btn-sm" title="展开详情">
+                            <i class="bi bi-arrows-angle-expand"></i>
+                        </a>
+                    </td>
+                    <td><small class="text-muted">{{ b.batch_no }}</small></td>
+                    <td>
+                        <a href="{% url 'orders:skid_production_plan_detail' b.batch_no %}" class="text-decoration-none fw-semibold">
+                            {{ b.title }}
+                        </a>
+                        {% if b.file_name %}<br><small class="text-muted"><i class="bi bi-file-earmark-excel"></i> {{ b.file_name }}</small>{% endif %}
+                    </td>
+                    <td>{{ b.editor|default:"-" }}</td>
+                    <td>
+                        {% if b.imported_at %}
+                            <small>{{ b.imported_at|date:"Y-m-d H:i" }}</small>
+                        {% else %}
+                            <small class="text-muted">-</small>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">{{ b.total }}</td>
+                    <td class="text-end fw-semibold">{{ b.total_skid }}</td>
+                    <td class="text-end"><span class="text-success">{{ b.total_dispatched }}</span></td>
+                    <td>
+                        {% if b.pending %}<span class="badge bg-secondary">未开始 {{ b.pending }}</span> {% endif %}
+                        {% if b.partial %}<span class="badge bg-primary">部分 {{ b.partial }}</span> {% endif %}
+                        {% if b.completed %}<span class="badge bg-success">完成 {{ b.completed }}</span> {% endif %}
+                        {% if b.failed %}<span class="badge bg-danger">失败 {{ b.failed }}</span> {% endif %}
+                    </td>
+                    <td>
+                        <div class="btn-group btn-group-sm">
+                            <a href="{% url 'orders:skid_production_plan_detail' b.batch_no %}" class="btn btn-outline-primary" title="展开">
+                                <i class="bi bi-eye"></i> 展开
+                            </a>
+                            <a href="{% url 'orders:delete_batch_skid_plans' b.batch_no %}" class="btn btn-outline-danger" title="删除整批">
+                                <i class="bi bi-trash"></i>
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="10" class="text-center text-muted py-5">
+                        <i class="bi bi-inbox" style="font-size:2rem;"></i>
+                        <p class="mt-2 mb-0">暂无滑橇计划，请先导入生产计划 Excel</p>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function readSkidNo() {
+    fetch('{% url "orders:read_plc_skid_no" %}')
+        .then(r => r.json())
+        .then(d => { alert(d.success ? '滑橇号: ' + d.skid_no : '读取失败: ' + d.message); })
+        .catch(() => alert('读取失败'));
+}
+</script>
+{% endblock %}

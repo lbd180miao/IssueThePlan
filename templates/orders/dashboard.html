@@ -1,0 +1,237 @@
+{% extends 'base.html' %}
+
+{% block title %}现场显示屏 - 涂装线生产计划系统{% endblock %}
+
+{% block extra_css %}
+<style>
+  .dash-bg { background: #0b1120; color: #e4eaf5; min-height: calc(100vh - 110px); padding: 1rem; }
+  .dash-card { background: #111a2c; border: 1px solid #1f2a44; border-radius: 8px; padding: 1rem; }
+  .dash-title { color: #8aa1c8; font-size: .85rem; letter-spacing: 1px; text-transform: uppercase; }
+  .dash-big { font-size: 2.4rem; font-weight: 700; }
+  .dash-stat-num { font-size: 1.8rem; font-weight: 700; line-height: 1; }
+  .dash-stat-label { color: #8aa1c8; font-size: .8rem; margin-top: .3rem; }
+  .badge-pending { background: #6c757d; }
+  .badge-bound   { background: #0d6efd; }
+  .badge-dispatched { background: #198754; }
+  .badge-failed  { background: #dc3545; }
+  .queue-row { border-bottom: 1px solid #1f2a44; padding: .5rem 0; }
+  .queue-row:last-child { border-bottom: 0; }
+  .current-skid { color: #4dd0e1; font-family: Consolas, monospace; font-size: 3rem; font-weight: 700; }
+  .mode-indicator { padding: .3rem .8rem; border-radius: 4px; font-weight: 600; }
+  .mode-on  { background: #198754; color: #fff; }
+  .mode-off { background: #495057; color: #fff; }
+  .server-time { color: #8aa1c8; font-family: Consolas, monospace; }
+  table.dash-table { width: 100%; font-size: .85rem; }
+  table.dash-table th { color: #8aa1c8; font-weight: 600; padding: .4rem; border-bottom: 1px solid #1f2a44; }
+  table.dash-table td { padding: .4rem; border-bottom: 1px solid #1f2a44; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dash-bg">
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h3 class="mb-0"><i class="bi bi-display"></i> 涂装线现场显示屏</h3>
+      <small class="text-secondary">实时监控 · 每 2 秒刷新</small>
+    </div>
+    <div class="d-flex align-items-center gap-3">
+      <span id="modeIndicator" class="mode-indicator mode-off">自动模式：关</span>
+      <button id="toggleMode" class="btn btn-sm btn-outline-light">
+        <i class="bi bi-play-fill"></i> 启动自动下发
+      </button>
+      <span class="server-time" id="serverTime">--:--:--</span>
+    </div>
+  </div>
+
+  <div class="row g-3 mb-3">
+    <div class="col-md-4">
+      <div class="dash-card">
+        <div class="dash-title">当前滑橇</div>
+        <div id="currentSkid" class="current-skid">--</div>
+        <div id="currentProduct" class="text-secondary mt-1">等待 PLC 下发...</div>
+        <div class="mt-3 d-flex gap-3">
+          <div><span class="text-secondary">程序号：</span><span id="curProgram">--</span></div>
+          <div><span class="text-secondary">件数：</span><span id="curParts">--</span></div>
+        </div>
+        <div class="mt-2 d-flex gap-3">
+          <div><span class="text-secondary">底漆：</span><span id="curPrimer">--</span></div>
+          <div><span class="text-secondary">色漆：</span><span id="curBase">--</span></div>
+          <div><span class="text-secondary">清漆：</span><span id="curClear">--</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="col-md-8">
+      <div class="dash-card h-100">
+        <div class="dash-title">状态统计</div>
+        <div class="row g-2 mt-2">
+          <div class="col"><div class="dash-stat-num text-secondary" id="sPending">0</div><div class="dash-stat-label">待绑定</div></div>
+          <div class="col"><div class="dash-stat-num text-primary" id="sBound">0</div><div class="dash-stat-label">已绑定</div></div>
+          <div class="col"><div class="dash-stat-num text-success" id="sDispatched">0</div><div class="dash-stat-label">已下发</div></div>
+          <div class="col"><div class="dash-stat-num text-danger" id="sFailed">0</div><div class="dash-stat-label">下发失败</div></div>
+        </div>
+        <div id="lastAction" class="mt-3 small text-secondary">--</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-md-7">
+      <div class="dash-card">
+        <div class="dash-title mb-2">待生产队列 (Top 10)</div>
+        <table class="dash-table">
+          <thead>
+            <tr>
+              <th>序号</th><th>滑橇号</th><th>产品</th><th>颜色</th>
+              <th>程序号</th><th>件数</th><th>状态</th>
+            </tr>
+          </thead>
+          <tbody id="queueBody">
+            <tr><td colspan="7" class="text-center text-secondary py-3">无数据</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="col-md-5">
+      <div class="dash-card">
+        <div class="dash-title mb-2">近期下发记录</div>
+        <table class="dash-table">
+          <thead>
+            <tr>
+              <th>时间</th><th>滑橇号</th><th>产品</th><th>程序号</th><th>结果</th>
+            </tr>
+          </thead>
+          <tbody id="recentBody">
+            <tr><td colspan="5" class="text-center text-secondary py-3">无数据</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  const STATE_URL = "{% url 'orders:dashboard_state' %}";
+  const TICK_URL  = "{% url 'orders:auto_dispatch_tick' %}";
+  const CSRF = '{{ csrf_token }}';
+
+  let autoMode = {% if auto_mode %}true{% else %}false{% endif %};
+
+  function setText(id, text) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = text;
+  }
+
+  function updateModeUI() {
+    const ind = document.getElementById('modeIndicator');
+    const btn = document.getElementById('toggleMode');
+    if (autoMode) {
+      ind.textContent = '自动模式：开';
+      ind.classList.remove('mode-off'); ind.classList.add('mode-on');
+      btn.innerHTML = '<i class="bi bi-stop-fill"></i> 停止自动下发';
+    } else {
+      ind.textContent = '自动模式：关';
+      ind.classList.remove('mode-on'); ind.classList.add('mode-off');
+      btn.innerHTML = '<i class="bi bi-play-fill"></i> 启动自动下发';
+    }
+  }
+
+  document.getElementById('toggleMode').addEventListener('click', () => {
+    autoMode = !autoMode;
+    updateModeUI();
+  });
+
+  async function refreshState() {
+    try {
+      const res = await fetch(STATE_URL);
+      const d = await res.json();
+      setText('serverTime', d.server_time || '--');
+
+      if (d.current) {
+        setText('currentSkid', d.current.skid_no);
+        setText('currentProduct', d.current.product_name + ' / ' + d.current.color);
+        setText('curProgram', d.current.program_no);
+        setText('curParts', d.current.parts_on_skid);
+        setText('curPrimer', d.current.primer);
+        setText('curBase', d.current.base_coat);
+        setText('curClear', d.current.clear_coat);
+      } else {
+        setText('currentSkid', '--');
+        setText('currentProduct', '等待 PLC 下发...');
+        ['curProgram','curParts','curPrimer','curBase','curClear'].forEach(i => setText(i, '--'));
+      }
+
+      setText('sPending',    d.stats.pending_bind);
+      setText('sBound',      d.stats.bound);
+      setText('sDispatched', d.stats.dispatched);
+      setText('sFailed',     d.stats.failed);
+
+      const qb = document.getElementById('queueBody');
+      if (d.queue && d.queue.length) {
+        qb.innerHTML = d.queue.map(p => `
+          <tr>
+            <td>${p.sequence_no}</td>
+            <td><code class="text-info">${p.skid_no}</code></td>
+            <td>${p.product_name}</td>
+            <td>${p.color}</td>
+            <td>${p.program_no}</td>
+            <td>${p.parts_on_skid}</td>
+            <td>${p.status}</td>
+          </tr>`).join('');
+      } else {
+        qb.innerHTML = '<tr><td colspan="7" class="text-center text-secondary py-3">无数据</td></tr>';
+      }
+
+      const rb = document.getElementById('recentBody');
+      if (d.recent_records && d.recent_records.length) {
+        rb.innerHTML = d.recent_records.map(r => `
+          <tr>
+            <td>${r.dispatch_time}</td>
+            <td><code class="text-info">${r.skid_no}</code></td>
+            <td>${r.product_name}</td>
+            <td>${r.program_no}</td>
+            <td>${r.plc_result === 'success'
+                ? '<span class="badge badge-dispatched">成功</span>'
+                : '<span class="badge badge-failed">失败</span>'}</td>
+          </tr>`).join('');
+      } else {
+        rb.innerHTML = '<tr><td colspan="5" class="text-center text-secondary py-3">无数据</td></tr>';
+      }
+    } catch (e) {
+      console.warn('dashboard refresh failed', e);
+    }
+  }
+
+  async function autoTick() {
+    if (!autoMode) return;
+    try {
+      const fd = new FormData();
+      fd.append('csrfmiddlewaretoken', CSRF);
+      const res = await fetch(TICK_URL, { method: 'POST', body: fd });
+      const d = await res.json();
+      const now = new Date().toLocaleTimeString();
+      let text;
+      if (d.action === 'dispatched') {
+        text = `[${now}] 已下发 滑橇=${d.skid_no} 程序号=${d.program_no}`;
+      } else if (d.action === 'idle') {
+        text = `[${now}] 等待 PLC 请求信号...`;
+      } else if (d.action === 'no_plan') {
+        text = `[${now}] 无待下发计划，滑橇=${d.skid_no}`;
+      } else {
+        text = `[${now}] ${d.message || '无动作'}`;
+      }
+      setText('lastAction', text);
+    } catch (e) {
+      console.warn('auto tick failed', e);
+    }
+  }
+
+  updateModeUI();
+  refreshState();
+  setInterval(refreshState, 2000);
+  setInterval(autoTick, 1500);
+</script>
+{% endblock %}

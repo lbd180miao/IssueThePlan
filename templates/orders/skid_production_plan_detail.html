@@ -1,0 +1,249 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <a href="{% url 'orders:skid_production_plan_list' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left"></i> 返回批次列表
+        </a>
+    </div>
+    <div>
+        <a href="{% url 'orders:skid_plan_create' batch.batch_no %}" class="btn btn-primary btn-sm">
+            <i class="bi bi-plus-lg"></i> 新增滑橇行
+        </a>
+        <button onclick="readSkidNo()" class="btn btn-info btn-sm">
+            <i class="bi bi-qr-code-scan"></i> 读取滑橇号
+        </button>
+        <a href="{% url 'orders:delete_batch_skid_plans' batch.batch_no %}" class="btn btn-outline-danger btn-sm">
+            <i class="bi bi-trash"></i> 删除整批
+        </a>
+    </div>
+</div>
+
+<!-- 批次表头 -->
+<div class="card mb-3">
+    <div class="card-body">
+        <div class="text-center mb-2">
+            <h3 class="mb-0">{{ batch.title|default:"涂装滑橇计划" }}</h3>
+        </div>
+        <div class="row small text-muted">
+            <div class="col-md-6">
+                {% if batch.doc_no %}<div>编号：{{ batch.doc_no }}</div>{% endif %}
+                <div>批次号：<code>{{ batch.batch_no }}</code></div>
+                {% if batch.file_name %}<div>来源文件：{{ batch.file_name }}</div>{% endif %}
+            </div>
+            <div class="col-md-6 text-md-end">
+                {% if batch.editor %}<div>编制：{{ batch.editor }}</div>{% endif %}
+                {% if batch.imported_at %}<div>导入时间：{{ batch.imported_at|date:"Y-m-d H:i:s" }}</div>{% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-2 mb-3">
+    <div class="col"><div class="card stat-card p-2"><div class="stat-number" style="font-size:1.3rem">{{ stats.total }}</div><div class="stat-label">行数</div></div></div>
+    <div class="col"><div class="card stat-card p-2"><div class="stat-number text-secondary" style="font-size:1.3rem">{{ stats.pending }}</div><div class="stat-label">未开始</div></div></div>
+    <div class="col"><div class="card stat-card p-2"><div class="stat-number text-primary" style="font-size:1.3rem">{{ stats.partial }}</div><div class="stat-label">部分下发</div></div></div>
+    <div class="col"><div class="card stat-card p-2"><div class="stat-number text-success" style="font-size:1.3rem">{{ stats.completed }}</div><div class="stat-label">已完成</div></div></div>
+    <div class="col"><div class="card stat-card p-2"><div class="stat-number text-danger" style="font-size:1.3rem">{{ stats.failed }}</div><div class="stat-label">失败</div></div></div>
+    <div class="col"><div class="card stat-card p-2"><div class="stat-number" style="font-size:1.1rem">{{ stats.total_dispatched }}/{{ stats.total_skid }}</div><div class="stat-label">已下发/总橇数</div></div></div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body py-2">
+        <form method="get" class="d-flex gap-2 align-items-center">
+            <select name="status" class="form-select form-select-sm" style="max-width:160px">
+                <option value="">全部状态</option>
+                {% for value, label in status_choices %}
+                    <option value="{{ value }}" {% if current_status == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-funnel"></i> 筛选</button>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th>序号</th>
+                    <th>来源喷涂顺序</th>
+                    <th>产品编码</th>
+                    <th>车型</th>
+                    <th>产品名称</th>
+                    <th>颜色</th>
+                    <th class="text-end">计划数量</th>
+                    <th class="text-end">每橇件数</th>
+                    <th class="text-end">总橇数</th>
+                    <th class="text-end">已下发</th>
+                    <th>程序号</th>
+                    <th>底漆</th>
+                    <th>色漆</th>
+                    <th>清漆</th>
+                    <th>最近滑橇号</th>
+                    <th>状态</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for plan in plans %}
+                <tr>
+                    <td>{{ plan.sequence_no }}</td>
+                    <td>{{ plan.source_spray_order }}</td>
+                    <td><code>{{ plan.product_code }}</code></td>
+                    <td>{{ plan.vehicle_model }}</td>
+                    <td>{{ plan.product_name }}</td>
+                    <td>{{ plan.color }}</td>
+                    <td class="text-end">{{ plan.planned_quantity }}</td>
+                    <td class="text-end">{{ plan.parts_per_skid }}</td>
+                    <td class="text-end fw-semibold">{{ plan.skid_count }}</td>
+                    <td class="text-end">
+                        <span class="text-success">{{ plan.dispatched_count }}</span>
+                        <small class="text-muted">/ {{ plan.skid_count }}</small>
+                    </td>
+                    <td>
+                        {% if plan.program_no %}
+                            <code>{{ plan.program_no }}</code>
+                        {% else %}
+                            <span class="badge bg-warning text-dark" title="去映射表补充程序号">待补</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ plan.primer }}</td>
+                    <td>{{ plan.base_coat }}</td>
+                    <td>{{ plan.clear_coat }}</td>
+                    <td>
+                        {% if plan.skid_no %}
+                            <small><strong>{{ plan.skid_no }}</strong></small>
+                        {% else %}
+                            <span class="text-muted">--</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if plan.status == 'pending' %}
+                            <span class="badge bg-secondary">未开始</span>
+                        {% elif plan.status == 'partial' %}
+                            <span class="badge bg-primary">部分下发</span>
+                        {% elif plan.status == 'completed' %}
+                            <span class="badge bg-success">已完成</span>
+                        {% elif plan.status == 'failed' %}
+                            <span class="badge bg-danger">失败</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="btn-group btn-group-sm">
+                            {% if plan.status != 'completed' %}
+                                <button onclick="bindSkid({{ plan.sequence_no }})" class="btn btn-outline-info" title="设置滑橇号">
+                                    <i class="bi bi-link"></i>
+                                </button>
+                                {% if plan.status == 'failed' %}
+                                <button onclick="dispatchPlan({{ plan.sequence_no }})" class="btn btn-outline-warning" title="重试下发">
+                                    <i class="bi bi-arrow-clockwise"></i>
+                                </button>
+                                {% else %}
+                                <button onclick="dispatchPlan({{ plan.sequence_no }})" class="btn btn-outline-success" title="下发一橇">
+                                    <i class="bi bi-send"></i>
+                                </button>
+                                {% endif %}
+                            {% endif %}
+                            <a href="{% url 'orders:skid_plan_edit' plan.sequence_no %}" class="btn btn-outline-primary" title="编辑">
+                                <i class="bi bi-pencil"></i>
+                            </a>
+                            <a href="{% url 'orders:skid_plan_delete' plan.sequence_no %}" class="btn btn-outline-danger" title="删除">
+                                <i class="bi bi-trash"></i>
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="17" class="text-center text-muted py-5">
+                        <i class="bi bi-inbox" style="font-size:2rem;"></i>
+                        <p class="mt-2 mb-0">本批次暂无滑橇明细</p>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<!-- 设置滑橇号模态框 -->
+<div class="modal fade" id="bindModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header"><h5 class="modal-title">记录滑橇号</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <p class="small text-muted mb-2">下次下发时使用此滑橇号；自动模式下会被 PLC 实时读取的滑橇号覆盖。</p>
+                <div class="mb-3">
+                    <label class="form-label">滑橇号</label>
+                    <div class="input-group">
+                        <input type="text" class="form-control" id="skidNoInput" placeholder="输入或读取滑橇号">
+                        <button class="btn btn-outline-info" type="button" onclick="readSkidToField()">
+                            <i class="bi bi-qr-code-scan"></i> 读取
+                        </button>
+                    </div>
+                </div>
+                <input type="hidden" id="currentPlanId">
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">取消</button>
+                <button type="button" onclick="confirmBind()" class="btn btn-primary btn-sm">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function readSkidNo() {
+    fetch('{% url "orders:read_plc_skid_no" %}')
+        .then(r => r.json())
+        .then(d => { alert(d.success ? '滑橇号: ' + d.skid_no : '读取失败: ' + d.message); })
+        .catch(() => alert('读取失败'));
+}
+
+function readSkidToField() {
+    fetch('{% url "orders:read_plc_skid_no" %}')
+        .then(r => r.json())
+        .then(d => { if (d.success) document.getElementById('skidNoInput').value = d.skid_no; else alert(d.message); })
+        .catch(() => alert('读取失败'));
+}
+
+function bindSkid(planId) {
+    document.getElementById('currentPlanId').value = planId;
+    document.getElementById('skidNoInput').value = '';
+    new bootstrap.Modal(document.getElementById('bindModal')).show();
+}
+
+function confirmBind() {
+    const planId = document.getElementById('currentPlanId').value;
+    const skidNo = document.getElementById('skidNoInput').value;
+    if (!skidNo) { alert('请输入滑橇号'); return; }
+
+    const fd = new FormData();
+    fd.append('plan_id', planId);
+    fd.append('skid_no', skidNo);
+    fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+    fetch('{% url "orders:bind_skid_no" %}', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(d => { if (d.success) location.reload(); else alert(d.message); })
+        .catch(() => alert('设置失败'));
+}
+
+function dispatchPlan(planId) {
+    if (!confirm('确认下发一橇到 PLC？\n（每点一次下发一橇，已下发计数 +1）')) return;
+    const fd = new FormData();
+    fd.append('plan_id', planId);
+    fd.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+
+    fetch('{% url "orders:dispatch_to_plc" %}', { method: 'POST', body: fd })
+        .then(r => r.json())
+        .then(d => { alert(d.message); if (d.success) location.reload(); })
+        .catch(() => alert('下发失败'));
+}
+</script>
+{% endblock %}

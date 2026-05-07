@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header"><i class="bi bi-upload"></i> 导入生产计划</div>
+            <div class="card-body">
+                <form method="post" enctype="multipart/form-data" id="importForm">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">选择Excel文件</label>
+                        <input type="file" class="form-control" name="excel_file" accept=".xlsx,.xls" required id="fileInput">
+                        <div class="form-text">支持 .xlsx / .xls 格式</div>
+                    </div>
+
+                    <div class="alert alert-info py-2">
+                        <strong>导入规则：</strong>
+                        Excel需含表头行（喷涂顺序、产品编码、车型等）；橇数为空时系统自动从映射表推算；
+                        会校验<strong>必填项、喷涂顺序重复、数据格式</strong>，失败行将提示具体原因。
+                    </div>
+
+                    <div class="d-flex justify-content-between">
+                        <div>
+                            <a href="{% url 'orders:production_plan_list' %}" class="btn btn-secondary btn-sm"><i class="bi bi-arrow-left"></i> 返回</a>
+                            <a href="{% url 'orders:download_plan_template' %}" class="btn btn-outline-primary btn-sm">
+                                <i class="bi bi-download"></i> 下载模板
+                            </a>
+                        </div>
+                        <button type="submit" class="btn btn-primary btn-sm" id="submitBtn"><i class="bi bi-upload"></i> 开始导入</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <div class="card mt-3">
+            <div class="card-header">Excel模板格式参考</div>
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table table-sm table-bordered mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>喷涂顺序</th>
+                                <th>线体</th>
+                                <th>产品编码</th>
+                                <th>车型</th>
+                                <th>产品名称</th>
+                                <th>颜色</th>
+                                <th>备注</th>
+                                <th>计划数量</th>
+                                <th>橇数</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>7</td>
+                                <td></td>
+                                <td>2803430XKN53B</td>
+                                <td>B26</td>
+                                <td>前保险杠下护板</td>
+                                <td>J2银</td>
+                                <td>--</td>
+                                <td>138</td>
+                                <td>23</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.getElementById('importForm').addEventListener('submit', function() {
+    document.getElementById('submitBtn').disabled = true;
+    document.getElementById('submitBtn').innerHTML = '<span class="spinner-border spinner-border-sm"></span> 导入中...';
+});
+</script>
+{% endblock %}

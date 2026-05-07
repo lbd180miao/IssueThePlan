@@ -1,0 +1,385 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0"><i class="bi bi-cpu"></i> PLC 诊断</h4>
+    <div>
+        <span class="badge bg-{% if snap7_available %}success{% else %}danger{% endif %} me-2">
+            <i class="bi bi-{% if snap7_available %}check-circle{% else %}exclamation-triangle{% endif %}"></i>
+            snap7 {% if snap7_available %}已加载{% else %}未安装{% endif %}
+        </span>
+        <a href="{% url 'orders:index' %}" class="btn btn-outline-secondary btn-sm"><i class="bi bi-arrow-left"></i> 返回</a>
+    </div>
+</div>
+
+{% if not snap7_available %}
+<div class="alert alert-warning">
+    <strong>snap7 未安装，所有 PLC 操作将失败。</strong>
+    请在服务器上执行：<code>pip install python-snap7</code>，并安装对应的 snap7 动态库。
+</div>
+{% endif %}
+
+<div class="row g-3">
+    <!-- 左列：配置 + 连接 + 试写入 -->
+    <div class="col-lg-5">
+        <div class="card mb-3">
+            <div class="card-header py-2"><i class="bi bi-gear"></i> 连接配置</div>
+            <div class="card-body py-2">
+                <div class="row g-2">
+                    <div class="col-12">
+                        <label class="form-label small mb-1">PLC IP</label>
+                        <input type="text" class="form-control form-control-sm" id="cfg_ip"
+                               value="{{ plc_config.IP|default:'192.168.0.1' }}" placeholder="192.168.0.1">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small mb-1">端口</label>
+                        <input type="number" class="form-control form-control-sm" id="cfg_port"
+                               value="{{ plc_config.PORT|default:'102' }}">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small mb-1">机架</label>
+                        <input type="number" class="form-control form-control-sm" id="cfg_rack"
+                               value="{{ plc_config.RACK|default:'0' }}">
+                    </div>
+                    <div class="col-4">
+                        <label class="form-label small mb-1">插槽</label>
+                        <input type="number" class="form-control form-control-sm" id="cfg_slot"
+                               value="{{ plc_config.SLOT|default:'1' }}">
+                    </div>
+                </div>
+                <div class="text-muted small mt-2">协议：S7 (snap7) — 西门子 S7-1500</div>
+                <div class="btn-group btn-group-sm w-100 mt-2">
+                    <button class="btn btn-outline-success" id="btnSaveConn"><i class="bi bi-save"></i> 保存配置</button>
+                    <button class="btn btn-primary" id="btnTestConn"><i class="bi bi-lightning"></i> 测试连接</button>
+                </div>
+                <div id="connResult" class="mt-2"></div>
+            </div>
+        </div>
+
+        <div class="card mb-3">
+            <div class="card-header py-2"><i class="bi bi-pencil-square"></i> 测试写入</div>
+            <div class="card-body py-2">
+                <div class="text-muted small mb-2">把指定值写入 DB101~104，并可手动置/复位"写入完成"信号 (DB105)</div>
+                <div class="row g-2">
+                    <div class="col-6">
+                        <label class="form-label small mb-1">程序号 (DB101)</label>
+                        <input type="text" class="form-control form-control-sm" id="program_no" value="999">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small mb-1">底漆 (DB102)</label>
+                        <input type="text" class="form-control form-control-sm" id="primer" value="0">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small mb-1">色漆 (DB103)</label>
+                        <input type="text" class="form-control form-control-sm" id="base_coat" value="0">
+                    </div>
+                    <div class="col-6">
+                        <label class="form-label small mb-1">清漆 (DB104)</label>
+                        <input type="text" class="form-control form-control-sm" id="clear_coat" value="0">
+                    </div>
+                </div>
+                <div class="btn-group btn-group-sm w-100 mt-2">
+                    <button class="btn btn-success" id="btnWriteTest"><i class="bi bi-upload"></i> 写入</button>
+                    <button class="btn btn-outline-primary" id="btnSetComplete">置位完成</button>
+                    <button class="btn btn-outline-secondary" id="btnResetComplete">复位完成</button>
+                </div>
+                <div id="writeResult" class="mt-2"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 右列：实时状态面板 -->
+    <div class="col-lg-7">
+        <div class="card mb-3">
+            <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-activity"></i> 实时状态</span>
+                <div class="d-flex align-items-center gap-2">
+                    <small class="text-muted" id="statusTs">未读取</small>
+                    <div class="form-check form-switch m-0">
+                        <input class="form-check-input" type="checkbox" id="autoRefresh">
+                        <label class="form-check-label small" for="autoRefresh">自动刷新 (1s)</label>
+                    </div>
+                    <button class="btn btn-sm btn-outline-primary" id="btnReadStatus"><i class="bi bi-arrow-clockwise"></i> 读取</button>
+                </div>
+            </div>
+            <div class="card-body py-2">
+                <div class="row g-2 mb-2">
+                    <div class="col-md-6">
+                        <div class="border rounded p-2 text-center">
+                            <div class="text-muted small">当前滑橇号 (DB100.DBD0)</div>
+                            <div class="fs-3 fw-bold text-primary" id="skidNo">--</div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="border rounded p-2 text-center">
+                            <div class="text-muted small">通信延迟</div>
+                            <div class="fs-3 fw-bold" id="latency">--</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mb-2"><strong class="small">布尔信号</strong></div>
+                <div class="row g-2 mb-3">
+                    <div class="col-md-4"><div class="signal-pill" id="sig_request_signal"><span class="dot"></span> 请求写入 <small>4.0</small></div></div>
+                    <div class="col-md-4"><div class="signal-pill" id="sig_feedback_success"><span class="dot"></span> 反馈成功 <small>5.0</small></div></div>
+                    <div class="col-md-4"><div class="signal-pill" id="sig_feedback_fail"><span class="dot"></span> 反馈失败 <small>6.0</small></div></div>
+                    <div class="col-md-4"><div class="signal-pill" id="sig_error_flag"><span class="dot"></span> 异常标志 <small>7.0</small></div></div>
+                    <div class="col-md-4"><div class="signal-pill" id="sig_write_complete"><span class="dot"></span> 写入完成 <small>105/0.0</small></div></div>
+                </div>
+
+                <div class="mb-2"><strong class="small">DB 数据回显</strong></div>
+                <table class="table table-sm table-bordered mb-0">
+                    <tbody>
+                        <tr><th class="table-light" style="width:140px">程序号 (DB101)</th><td><code id="data_program_no">--</code></td></tr>
+                        <tr><th class="table-light">底漆 (DB102)</th><td><code id="data_primer">--</code></td></tr>
+                        <tr><th class="table-light">色漆 (DB103)</th><td><code id="data_base_coat">--</code></td></tr>
+                        <tr><th class="table-light">清漆 (DB104)</th><td><code id="data_clear_coat">--</code></td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header py-2 d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-list-columns-reverse"></i> 点位地址表</span>
+                <div class="d-flex gap-1">
+                    <button class="btn btn-sm btn-outline-success" id="btnSaveAddr"><i class="bi bi-save"></i> 保存</button>
+                    <button class="btn btn-sm btn-outline-secondary" id="btnAddRow"><i class="bi bi-plus"></i> 添加</button>
+                </div>
+            </div>
+            <div id="addrResult" class="px-3 pt-2"></div>
+            <div class="card-body p-0">
+                <table class="table table-sm mb-0" id="addrTable">
+                    <thead class="table-light">
+                        <tr><th>名称</th><th>DB</th><th>偏移</th><th>长度</th><th>用途</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        {% for name, addr in address_config.items %}
+                        <tr data-name="{{ name }}">
+                            <td><code>{{ name }}</code></td>
+                            <td><input type="number" class="form-control form-control-sm addr-db" value="{{ addr.db }}" style="width:70px"></td>
+                            <td><input type="number" class="form-control form-control-sm addr-start" value="{{ addr.start }}" style="width:70px"></td>
+                            <td><input type="number" class="form-control form-control-sm addr-len" value="{{ addr.len }}" style="width:70px"></td>
+                            <td class="text-muted small addr-desc">
+                                {% if name == 'skid_no' %}滑橇号 DWORD{% endif %}
+                                {% if name == 'request_signal' %}PLC→系统 写入请求{% endif %}
+                                {% if name == 'feedback_success' %}PLC→系统 写入成功反馈{% endif %}
+                                {% if name == 'feedback_fail' %}PLC→系统 写入失败反馈{% endif %}
+                                {% if name == 'error_flag' %}PLC 异常标志{% endif %}
+                                {% if name == 'program_no' %}系统→PLC 程序号 (STRING){% endif %}
+                                {% if name == 'primer' %}系统→PLC 底漆 (STRING){% endif %}
+                                {% if name == 'base_coat' %}系统→PLC 色漆 (STRING){% endif %}
+                                {% if name == 'clear_coat' %}系统→PLC 清漆 (STRING){% endif %}
+                                {% if name == 'write_complete' %}系统→PLC 写入完成{% endif %}
+                            </td>
+                            <td><button class="btn btn-sm btn-outline-danger btn-del-row" title="删除"><i class="bi bi-trash"></i></button></td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_css %}
+<style>
+.signal-pill {
+    border: 1px solid #dee2e6;
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-size: .85rem;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: #fff;
+}
+.signal-pill .dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: #adb5bd; flex-shrink: 0;
+    box-shadow: 0 0 0 2px #fff;
+    transition: background .2s;
+}
+.signal-pill.on  { border-color: #198754; background: #d1e7dd; }
+.signal-pill.on  .dot { background: #198754; box-shadow: 0 0 0 3px #d1e7dd, 0 0 6px #198754; }
+.signal-pill.err { border-color: #dc3545; background: #f8d7da; }
+.signal-pill.err .dot { background: #dc3545; }
+.signal-pill small { color: #6c757d; margin-left: auto; }
+</style>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const csrftoken = document.querySelector('[name=csrfmiddlewaretoken]')?.value || '{{ csrf_token }}';
+
+async function plcAction(formData) {
+    const resp = await fetch('{% url "orders:plc_test" %}', {
+        method: 'POST',
+        headers: { 'X-CSRFToken': csrftoken },
+        body: formData,
+    });
+    return resp.json();
+}
+
+function showAlert(targetId, ok, msg) {
+    const cls = ok ? 'alert-success' : 'alert-danger';
+    document.getElementById(targetId).innerHTML =
+        `<div class="alert ${cls} alert-sm py-1 mb-0 small">${msg}</div>`;
+}
+
+// ---- 保存连接配置 ----
+document.getElementById('btnSaveConn').addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    const fd = new FormData();
+    fd.append('action', 'save_connection');
+    fd.append('ip',   document.getElementById('cfg_ip').value);
+    fd.append('port', document.getElementById('cfg_port').value);
+    fd.append('rack', document.getElementById('cfg_rack').value);
+    fd.append('slot', document.getElementById('cfg_slot').value);
+    const r = await plcAction(fd);
+    e.target.disabled = false;
+    showAlert('connResult', r.success, r.success ? r.message : (r.error || '保存失败'));
+});
+
+// ---- 测试连接 ----
+document.getElementById('btnTestConn').addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    const fd = new FormData(); fd.append('action', 'test_connection');
+    const r = await plcAction(fd);
+    e.target.disabled = false;
+    if (r.success) {
+        showAlert('connResult', true, `${r.message}（延迟 ${r.latency_ms ?? '-'} ms）`);
+    } else {
+        showAlert('connResult', false, r.error || '连接失败');
+    }
+});
+
+// ---- 读取状态 ----
+async function readStatus() {
+    const fd = new FormData(); fd.append('action', 'read_status');
+    const r = await plcAction(fd);
+    if (!r.success) {
+        document.getElementById('skidNo').textContent = 'ERR';
+        document.getElementById('latency').textContent = '--';
+        document.getElementById('statusTs').textContent = '失败: ' + (r.error || '');
+        return;
+    }
+    document.getElementById('skidNo').textContent = r.skid_no;
+    document.getElementById('latency').textContent = (r.latency_ms ?? '-') + ' ms';
+    document.getElementById('statusTs').textContent = '@ ' + r.timestamp;
+    // 信号点
+    for (const [k, v] of Object.entries(r.signals)) {
+        const el = document.getElementById('sig_' + k);
+        if (!el) continue;
+        el.classList.remove('on', 'err');
+        if (typeof v === 'boolean') {
+            if (v) el.classList.add('on');
+        } else {
+            el.classList.add('err');
+        }
+    }
+    // 数据回显
+    for (const [k, v] of Object.entries(r.data)) {
+        const el = document.getElementById('data_' + k);
+        if (el) el.textContent = v || '(空)';
+    }
+}
+document.getElementById('btnReadStatus').addEventListener('click', readStatus);
+
+// ---- 自动刷新 ----
+let autoTimer = null;
+document.getElementById('autoRefresh').addEventListener('change', (e) => {
+    if (e.target.checked) {
+        readStatus();
+        autoTimer = setInterval(readStatus, 1000);
+    } else if (autoTimer) {
+        clearInterval(autoTimer); autoTimer = null;
+    }
+});
+
+// ---- 试写入 ----
+document.getElementById('btnWriteTest').addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    const fd = new FormData();
+    fd.append('action', 'write_test');
+    fd.append('program_no', document.getElementById('program_no').value);
+    fd.append('primer',     document.getElementById('primer').value);
+    fd.append('base_coat',  document.getElementById('base_coat').value);
+    fd.append('clear_coat', document.getElementById('clear_coat').value);
+    const r = await plcAction(fd);
+    e.target.disabled = false;
+    showAlert('writeResult', r.success, r.success ? r.message : (r.error || '写入失败'));
+});
+
+document.getElementById('btnSetComplete').addEventListener('click', async () => {
+    const fd = new FormData(); fd.append('action', 'set_complete');
+    const r = await plcAction(fd);
+    showAlert('writeResult', r.success, r.success ? r.message : (r.error || '操作失败'));
+});
+
+document.getElementById('btnResetComplete').addEventListener('click', async () => {
+    const fd = new FormData(); fd.append('action', 'reset_complete');
+    const r = await plcAction(fd);
+    showAlert('writeResult', r.success, r.success ? r.message : (r.error || '操作失败'));
+});
+
+// ---- 点位地址表：收集 / 保存 / 添加行 / 删除行 ----
+function collectAddresses() {
+    const map = {};
+    document.querySelectorAll('#addrTable tbody tr[data-name]').forEach(row => {
+        const name = row.getAttribute('data-name');
+        if (!name) return;
+        const db    = parseInt(row.querySelector('.addr-db').value) || 0;
+        const start = parseInt(row.querySelector('.addr-start').value) || 0;
+        const len   = parseInt(row.querySelector('.addr-len').value) || 1;
+        map[name] = { db, start, len };
+    });
+    return map;
+}
+
+document.getElementById('btnSaveAddr').addEventListener('click', async (e) => {
+    e.target.disabled = true;
+    const fd = new FormData();
+    fd.append('action', 'save_addresses');
+    fd.append('address_config', JSON.stringify(collectAddresses()));
+    const r = await plcAction(fd);
+    e.target.disabled = false;
+    showAlert('addrResult', r.success, r.success ? r.message : (r.error || '保存失败'));
+});
+
+document.getElementById('btnAddRow').addEventListener('click', () => {
+    const name = prompt('请输入新点位名称（英文，如 my_signal）：');
+    if (!name || !/^[a-zA-Z_]\w*$/.test(name.trim())) {
+        if (name !== null) alert('名称需为英文字母/下划线开头的标识符');
+        return;
+    }
+    const tbody = document.querySelector('#addrTable tbody');
+    const tr = document.createElement('tr');
+    tr.setAttribute('data-name', name.trim());
+    tr.innerHTML = `
+        <td><code>${name.trim()}</code></td>
+        <td><input type="number" class="form-control form-control-sm addr-db" value="100" style="width:70px"></td>
+        <td><input type="number" class="form-control form-control-sm addr-start" value="0" style="width:70px"></td>
+        <td><input type="number" class="form-control form-control-sm addr-len" value="1" style="width:70px"></td>
+        <td class="text-muted small addr-desc"></td>
+        <td><button class="btn btn-sm btn-outline-danger btn-del-row" title="删除"><i class="bi bi-trash"></i></button></td>`;
+    tbody.appendChild(tr);
+});
+
+document.getElementById('addrTable').addEventListener('click', (e) => {
+    const btn = e.target.closest('.btn-del-row');
+    if (!btn) return;
+    const row = btn.closest('tr');
+    const name = row.getAttribute('data-name');
+    if (confirm(`确定删除点位 "${name}"？`)) row.remove();
+});
+
+// 隐藏 csrf token 兜底
+if (!document.querySelector('[name=csrfmiddlewaretoken]')) {
+    const i = document.createElement('input');
+    i.type = 'hidden'; i.name = 'csrfmiddlewaretoken'; i.value = '{{ csrf_token }}';
+    document.body.appendChild(i);
+}
+</script>
+{% endblock %}

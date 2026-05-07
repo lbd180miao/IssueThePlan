@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0"><i class="bi bi-clock-history"></i> 生产记录</h4>
+</div>
+
+<div class="card mb-3">
+    <div class="card-body py-2">
+        <form method="get" class="d-flex gap-2 align-items-center">
+            <select name="result" class="form-select form-select-sm" style="max-width:140px">
+                <option value="">全部结果</option>
+                <option value="success" {% if current_result == 'success' %}selected{% endif %}>成功</option>
+                <option value="failed" {% if current_result == 'failed' %}selected{% endif %}>失败</option>
+            </select>
+            <select name="batch" class="form-select form-select-sm" style="max-width:280px">
+                <option value="">全部批次</option>
+                {% for b in batch_numbers %}
+                    <option value="{{ b }}" {% if current_batch == b %}selected{% endif %}>{{ b }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" class="btn btn-sm btn-outline-secondary"><i class="bi bi-funnel"></i></button>
+        </form>
+    </div>
+</div>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>批次号</th>
+                    <th>滑橇号</th>
+                    <th>产品编码</th>
+                    <th>产品名称</th>
+                    <th>程序号</th>
+                    <th>底漆</th>
+                    <th>色漆</th>
+                    <th>清漆</th>
+                    <th>下发时间</th>
+                    <th>结果</th>
+                    <th>反馈</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for r in records %}
+                <tr>
+                    <td><small class="text-muted">{{ r.batch_no }}</small></td>
+                    <td>{{ r.skid_no }}</td>
+                    <td><code>{{ r.product_code }}</code></td>
+                    <td>{{ r.product_name }}</td>
+                    <td><code>{{ r.program_no }}</code></td>
+                    <td>{{ r.primer }}</td>
+                    <td>{{ r.base_coat }}</td>
+                    <td>{{ r.clear_coat }}</td>
+                    <td>{{ r.dispatch_time|date:"m-d H:i:s" }}</td>
+                    <td>
+                        {% if r.plc_result == 'success' %}
+                            <span class="badge bg-success">成功</span>
+                        {% else %}
+                            <span class="badge bg-danger">失败</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if r.error_message %}
+                            <small class="text-danger">{{ r.error_message }}</small>
+                        {% elif r.plc_feedback %}
+                            <small class="text-muted">{{ r.plc_feedback }}</small>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="11" class="text-center text-muted py-5">
+                        <i class="bi bi-inbox" style="font-size:2rem;"></i>
+                        <p class="mt-2 mb-0">暂无生产记录</p>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

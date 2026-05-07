@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row mb-4">
+    <div class="col">
+        <div class="card p-4">
+            <h3 class="mb-1">涂装线生产计划系统</h3>
+            <p class="text-muted mb-0">生产计划导入 / 映射表管理 / PLC下发 / 生产追溯</p>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-3">
+        <div class="card stat-card p-3">
+            <div class="stat-number text-primary">{{ plan_count }}</div>
+            <div class="stat-label">生产计划</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card p-3">
+            <div class="stat-number text-success">{{ mapping_count }}</div>
+            <div class="stat-label">映射记录</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card p-3">
+            <div class="stat-number text-warning">{{ skid_pending }}</div>
+            <div class="stat-label">待绑定滑橇</div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card stat-card p-3">
+            <div class="stat-number text-info">{{ skid_bound }}</div>
+            <div class="stat-label">待下发滑橇</div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <i class="bi bi-calendar-check text-primary" style="font-size:2.5rem;"></i>
+                <h5 class="mt-2">生产计划</h5>
+                <p class="text-muted">导入Excel生产计划，管理和编辑计划</p>
+                <div class="d-grid gap-2">
+                    <a href="{% url 'orders:import_production_plan' %}" class="btn btn-primary btn-sm">
+                        <i class="bi bi-upload"></i> 导入计划
+                    </a>
+                    <a href="{% url 'orders:production_plan_list' %}" class="btn btn-outline-primary btn-sm">
+                        <i class="bi bi-list"></i> 查看列表
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <i class="bi bi-table text-success" style="font-size:2.5rem;"></i>
+                <h5 class="mt-2">映射表</h5>
+                <p class="text-muted">维护产品编码与喷涂参数的映射关系</p>
+                <div class="d-grid gap-2">
+                    <a href="{% url 'orders:import_mapping_table' %}" class="btn btn-success btn-sm">
+                        <i class="bi bi-upload"></i> 导入映射表
+                    </a>
+                    <a href="{% url 'orders:mapping_table_create' %}" class="btn btn-outline-success btn-sm">
+                        <i class="bi bi-plus"></i> 添加记录
+                    </a>
+                    <a href="{% url 'orders:mapping_table_list' %}" class="btn btn-outline-success btn-sm">
+                        <i class="bi bi-list"></i> 查看列表
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-4">
+        <div class="card h-100">
+            <div class="card-body text-center">
+                <i class="bi bi-list-task text-warning" style="font-size:2.5rem;"></i>
+                <h5 class="mt-2">滑橇计划</h5>
+                <p class="text-muted">生成滑橇级计划，绑定滑橇号并下发PLC</p>
+                <div class="d-grid gap-2">
+                    <a href="{% url 'orders:generate_skid_plans' %}" class="btn btn-warning btn-sm">
+                        <i class="bi bi-gear"></i> 生成计划
+                    </a>
+                    <a href="{% url 'orders:skid_production_plan_list' %}" class="btn btn-outline-warning btn-sm">
+                        <i class="bi bi-list"></i> 查看列表
+                    </a>
+                    <a href="{% url 'orders:production_record_list' %}" class="btn btn-outline-secondary btn-sm">
+                        <i class="bi bi-clock-history"></i> 生产记录
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

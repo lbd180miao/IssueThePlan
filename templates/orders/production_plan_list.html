@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h4 class="mb-0"><i class="bi bi-calendar-check"></i> 生产计划管理</h4>
+    <div>
+        <a href="{% url 'orders:import_production_plan' %}" class="btn btn-primary btn-sm">
+            <i class="bi bi-upload"></i> 导入Excel
+        </a>
+        <a href="{% url 'orders:generate_skid_plans' %}" class="btn btn-success btn-sm">
+            <i class="bi bi-gear"></i> 生成滑橇计划
+        </a>
+    </div>
+</div>
+
+<div class="alert alert-info py-2 mb-3">
+    <i class="bi bi-info-circle"></i>
+    每次导入 Excel 形成<strong>一条记录</strong>，点击"展开"可查看完整明细与编制/抄送/备注信息。
+</div>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0 align-middle">
+            <thead class="table-light">
+                <tr>
+                    <th style="width:40px;"></th>
+                    <th>批次号</th>
+                    <th>标题</th>
+                    <th>编制</th>
+                    <th>导入时间</th>
+                    <th class="text-end">行数</th>
+                    <th class="text-end">总计划数</th>
+                    <th class="text-end">总橇数</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for b in batches %}
+                <tr>
+                    <td>
+                        <a href="{% url 'orders:production_plan_detail' b.batch_no %}"
+                           class="btn btn-outline-primary btn-sm" title="展开详情">
+                            <i class="bi bi-arrows-angle-expand"></i>
+                        </a>
+                    </td>
+                    <td><small class="text-muted">{{ b.batch_no }}</small></td>
+                    <td>
+                        <a href="{% url 'orders:production_plan_detail' b.batch_no %}" class="text-decoration-none fw-semibold">
+                            {{ b.title|default:b.file_name|default:"(未命名)" }}
+                        </a>
+                        {% if b.file_name %}<br><small class="text-muted"><i class="bi bi-file-earmark-excel"></i> {{ b.file_name }}</small>{% endif %}
+                    </td>
+                    <td>{{ b.editor|default:"-" }}</td>
+                    <td>
+                        {% if b.imported_at %}
+                            <small>{{ b.imported_at|date:"Y-m-d H:i" }}</small>
+                        {% else %}
+                            <small class="text-muted">-</small>
+                        {% endif %}
+                    </td>
+                    <td class="text-end">{{ b.row_count }}</td>
+                    <td class="text-end">{{ b.total_planned }}</td>
+                    <td class="text-end">{{ b.total_skid }}</td>
+                    <td>
+                        <div class="btn-group btn-group-sm">
+                            <a href="{% url 'orders:production_plan_detail' b.batch_no %}" class="btn btn-outline-primary" title="展开">
+                                <i class="bi bi-eye"></i> 展开
+                            </a>
+                            <a href="{% url 'orders:delete_batch_plans' b.batch_no %}" class="btn btn-outline-danger" title="删除整批">
+                                <i class="bi bi-trash"></i>
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="9" class="text-center text-muted py-5">
+                        <i class="bi bi-inbox" style="font-size:2rem;"></i>
+                        <p class="mt-2 mb-0">暂无生产计划，请先导入Excel</p>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}

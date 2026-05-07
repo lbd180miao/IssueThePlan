@@ -1,0 +1,83 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <i class="bi bi-{% if mapping %}pencil{% else %}plus-circle{% endif %}"></i>
+                {{ title }}
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+                    {% endif %}
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">产品编码 <span class="text-danger">*</span></label>
+                            {{ form.product_code }}
+                            {% for err in form.product_code.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">车型 <span class="text-danger">*</span></label>
+                            {{ form.vehicle_model }}
+                            {% for err in form.vehicle_model.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">产品名称 <span class="text-danger">*</span></label>
+                            {{ form.product_name }}
+                            {% for err in form.product_name.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">颜色 <span class="text-danger">*</span></label>
+                            {{ form.color }}
+                            {% for err in form.color.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">程序号 <span class="text-danger">*</span></label>
+                        {{ form.program_no }}
+                        {% for err in form.program_no.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">底漆 <span class="text-danger">*</span></label>
+                            {{ form.primer }}
+                            {% for err in form.primer.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">色漆 <span class="text-danger">*</span></label>
+                            {{ form.base_coat }}
+                            {% for err in form.base_coat.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label class="form-label">清漆 <span class="text-danger">*</span></label>
+                            {{ form.clear_coat }}
+                            {% for err in form.clear_coat.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">每橇挂件数 <span class="text-danger">*</span></label>
+                        {{ form.parts_per_skid }}
+                        {% for err in form.parts_per_skid.errors %}<div class="text-danger small">{{ err }}</div>{% endfor %}
+                    </div>
+
+                    <div class="d-flex justify-content-between">
+                        <a href="{% url 'orders:mapping_table_list' %}" class="btn btn-secondary btn-sm"><i class="bi bi-arrow-left"></i> 返回</a>
+                        <button type="submit" class="btn btn-success btn-sm"><i class="bi bi-check-lg"></i> 保存</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

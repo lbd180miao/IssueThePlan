@@ -1,0 +1,162 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+        <a href="{% url 'orders:production_plan_list' %}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left"></i> 返回批次列表
+        </a>
+    </div>
+    <div>
+        <a href="{% url 'orders:skid_production_plan_detail' batch.batch_no %}" class="btn btn-outline-success btn-sm">
+            <i class="bi bi-list-task"></i> 查看本批次滑橇
+        </a>
+        <a href="{% url 'orders:delete_batch_plans' batch.batch_no %}" class="btn btn-outline-danger btn-sm">
+            <i class="bi bi-trash"></i> 删除整批
+        </a>
+    </div>
+</div>
+
+<!-- 表头：标题 + 编号/版本号/识别号 -->
+<div class="card mb-3">
+    <div class="card-body">
+        <div class="text-center mb-2">
+            <h3 class="mb-0">{{ batch.title|default:"涂装生产计划" }}</h3>
+        </div>
+        <div class="row small text-muted">
+            <div class="col-md-6">
+                {% if batch.doc_no %}<div>编号：{{ batch.doc_no }}</div>{% endif %}
+                <div>批次号：<code>{{ batch.batch_no }}</code></div>
+                {% if batch.file_name %}<div>文件名：{{ batch.file_name }}</div>{% endif %}
+            </div>
+            <div class="col-md-6 text-md-end">
+                {% if batch.version %}<div>版本号：{{ batch.version }}</div>{% endif %}
+                {% if batch.identifier %}<div>识别号：{{ batch.identifier }}</div>{% endif %}
+                {% if batch.imported_at %}<div>导入时间：{{ batch.imported_at|date:"Y-m-d H:i:s" }}</div>{% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 明细表 -->
+<div class="card mb-3">
+    <div class="card-header py-2">
+        <i class="bi bi-list-ul"></i> 明细（共 {{ totals.rows }} 行）
+    </div>
+    <div class="table-responsive">
+        <table class="table table-bordered table-sm mb-0 align-middle text-center">
+            <thead class="table-light">
+                <tr>
+                    <th>喷涂顺序</th>
+                    <th>线体</th>
+                    <th>产品编码</th>
+                    <th>车型</th>
+                    <th>产品名称</th>
+                    <th>颜色</th>
+                    <th>备注</th>
+                    <th>计划数量(个/根)</th>
+                    <th>生产时间/h</th>
+                    <th>节拍(秒)</th>
+                    <th>设备可动率</th>
+                    <th>换色/人机切换用时(分)</th>
+                    <th>橇数</th>
+                    <th>状态</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for plan in plans %}
+                <tr>
+                    <td>{{ plan.spray_order }}</td>
+                    <td>{{ plan.line|default:"" }}</td>
+                    <td><code>{{ plan.product_code }}</code></td>
+                    <td>{{ plan.vehicle_model }}</td>
+                    <td class="text-start">{{ plan.product_name }}</td>
+                    <td>{{ plan.color }}</td>
+                    <td>{{ plan.remark|default:"" }}</td>
+                    <td>{{ plan.planned_quantity }}</td>
+                    <td>{{ plan.production_time|default_if_none:"" |floatformat:3 }}</td>
+                    <td>{{ plan.beat|default_if_none:"" }}</td>
+                    <td>{{ plan.equipment_availability|default:"" }}</td>
+                    <td>{{ plan.color_change_time|default_if_none:"" }}</td>
+                    <td>{{ plan.skid_count }}</td>
+                    <td>
+                        {% if plan.status == 'pending' %}
+                            <span class="badge bg-secondary">未下发</span>
+                        {% elif plan.status == 'bound' %}
+                            <span class="badge bg-primary">待下发</span>
+                        {% elif plan.status == 'dispatched' %}
+                            <span class="badge bg-info">已下发</span>
+                        {% elif plan.status == 'in_production' %}
+                            <span class="badge bg-warning text-dark">生产中</span>
+                        {% elif plan.status == 'completed' %}
+                            <span class="badge bg-success">已完成</span>
+                        {% elif plan.status == 'failed' %}
+                            <span class="badge bg-danger">下发失败</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <div class="btn-group btn-group-sm">
+                            <a href="{% url 'orders:edit_production_plan' plan.pk %}" class="btn btn-outline-primary" title="编辑">
+                                <i class="bi bi-pencil"></i>
+                            </a>
+                            <a href="{% url 'orders:delete_production_plan' plan.pk %}" class="btn btn-outline-danger" title="删除">
+                                <i class="bi bi-trash"></i>
+                            </a>
+                        </div>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="15" class="text-center text-muted py-4">无明细数据</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+            {% if plans %}
+            <tfoot class="table-light fw-bold">
+                <tr>
+                    <td colspan="7" class="text-end">合计</td>
+                    <td>{{ totals.planned }}</td>
+                    <td>{{ totals.production_time|floatformat:2 }}</td>
+                    <td colspan="2"></td>
+                    <td>{{ totals.color_change|floatformat:2 }}</td>
+                    <td>{{ totals.skid }}</td>
+                    <td colspan="2"></td>
+                </tr>
+            </tfoot>
+            {% endif %}
+        </table>
+    </div>
+</div>
+
+<!-- 页脚信息：编制 / 抄送 / 备注 -->
+<div class="card">
+    <div class="card-header py-2">
+        <i class="bi bi-info-square"></i> 表单信息
+    </div>
+    <div class="card-body">
+        <div class="row mb-2">
+            <div class="col-md-6">
+                <strong>编制：</strong>{{ batch.editor|default:"-" }}
+            </div>
+            <div class="col-md-6 text-md-end">
+                {% if batch.approver %}<strong>批准：</strong>{{ batch.approver }}{% endif %}
+            </div>
+        </div>
+        <div class="mb-2">
+            <strong>抄送：</strong>{{ batch.cc|default:"-" }}
+        </div>
+        {% if batch.production_time_remark %}
+        <div class="mb-2">
+            <strong>备注：</strong>{{ batch.production_time_remark }}
+        </div>
+        {% endif %}
+        {% if batch.approval_remark %}
+        <div class="mb-0">
+            <strong>备注：</strong>
+            <pre class="mb-0 mt-1" style="white-space: pre-wrap; font-family: inherit; font-size: .9rem; background: transparent; border: 0; padding: 0;">{{ batch.approval_remark }}</pre>
+        </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

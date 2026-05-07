@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}涂装线生产计划系统{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        body { background: #f5f6fa; }
+        .navbar-brand { font-weight: 700; letter-spacing: .5px; }
+        .main-content { padding: 1.5rem 0; }
+        .card { border: none; box-shadow: 0 2px 6px rgba(0,0,0,.07); }
+        .card-header { background: #fff; border-bottom: 2px solid #0d6efd; font-weight: 600; }
+        .table thead th { white-space: nowrap; font-size: .875rem; }
+        .table tbody td { vertical-align: middle; font-size: .875rem; }
+        .badge { font-weight: 500; }
+        .btn-sm { font-size: .8rem; }
+        code { font-size: .8rem; color: #d63384; }
+        .stat-card { text-align: center; }
+        .stat-card .stat-number { font-size: 2rem; font-weight: 700; }
+        .stat-card .stat-label { color: #6c757d; font-size: .875rem; }
+        footer { margin-top: 2rem; }
+    </style>
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="{% url 'orders:index' %}">
+                <i class="bi bi-gear-wide-connected"></i> 涂装线生产计划系统
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    {% url 'orders:index' as url_index %}
+                    {% url 'orders:production_plan_list' as url_plan %}
+                    {% url 'orders:mapping_table_list' as url_mapping %}
+                    {% url 'orders:skid_production_plan_list' as url_skid %}
+                    {% url 'orders:production_record_list' as url_record %}
+                    <li class="nav-item">
+                        <a class="nav-link {% if request.path == url_index %}active{% endif %}" href="{{ url_index }}">
+                            <i class="bi bi-house"></i> 首页
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if '/production-plan' in request.path %}active{% endif %}" href="{{ url_plan }}">
+                            <i class="bi bi-calendar-check"></i> 生产计划
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if '/mapping' in request.path %}active{% endif %}" href="{{ url_mapping }}">
+                            <i class="bi bi-table"></i> 映射表
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if '/skid-plan' in request.path %}active{% endif %}" href="{{ url_skid }}">
+                            <i class="bi bi-list-task"></i> 滑橇计划
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if '/records' in request.path %}active{% endif %}" href="{{ url_record }}">
+                            <i class="bi bi-clock-history"></i> 生产记录
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link {% if '/plc-test' in request.path %}active{% endif %}" href="{% url 'orders:plc_test' %}">
+                            <i class="bi bi-cpu"></i> PLC
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <main class="container-fluid main-content px-4">
+        {% if messages %}
+            {% for message in messages %}
+                <div class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show" role="alert">
+                    {{ message }}
+                    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+                </div>
+            {% endfor %}
+        {% endif %}
+        {% block content %}{% endblock %}
+    </main>
+
+    <footer class="text-center py-3 text-muted">
+        <small>涂装线生产计划系统 &copy; {% now "Y" %}</small>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html>
